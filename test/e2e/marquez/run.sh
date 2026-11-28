@@ -44,11 +44,11 @@ import json,sys
 d=json.load(sys.stdin)
 tags=d["facets"]["tags"]["tags"]
 have={(t["key"],t.get("field",""),t["value"]) for t in tags}
-for want in [("acl.role.clerk","","insert,select"),("acl.role.clerk","id","visible"),("acl.role.clerk","address.city","visible")]:
+for want in [("acl.role.clerk","","insert,select"),("acl.role.clerk","id","visible"),("acl.role.clerk","address","visible")]:
     assert want in have,(want,have)
 assert not any(t.get("field")=="ssn" for t in tags),tags
 ' || fail "clerk's tags: $orders"
-ok "the role's tags: caps, visible fields, a narrowed path, the hidden field untagged"
+ok "the role's tags: caps, visible fields, the hidden field untagged"
 
 # a definition's columnLineage travels as its DatasetEvent's facet (Marquez indexes column lineage
 # from runs only, so its graph API shows the runs' edges below, the facet this one)

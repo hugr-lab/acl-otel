@@ -12,12 +12,12 @@ SET GLOBAL acl_lineage_level = 'on';
 SET GLOBAL acl_lineage_namespace = 'acl://e2e';
 SET GLOBAL acl_otel_lineage = '__URL__';
 ACL ADMIN CREATE VIRTUAL CATALOG sales;
-ACL ADMIN CREATE VIRTUAL TABLE sales.orders AS phys.main.orders COLUMNS (id, amount, ssn = NULL, address);
+ACL ADMIN CREATE VIRTUAL TABLE sales.orders AS phys.main.orders COLUMNS (id, amount, NULL::VARCHAR AS ssn, address);
 ACL ADMIN CREATE VIRTUAL VIEW sales.big AS SELECT id, amount * 2 AS doubled FROM phys.main.orders WHERE amount > 10;
 ACL ADMIN CREATE VIRTUAL TABLE sales.sink AS phys.main.sink;
 ACL ADMIN CREATE ROLE clerk;
 ACL ADMIN GRANT CATALOG sales TO ROLE clerk WITH (select, insert) MAIN;
-ACL ADMIN GRANT TABLE sales.orders TO ROLE clerk COLUMNS (id, amount, address.city);
+ACL ADMIN GRANT TABLE sales.orders TO ROLE clerk COLUMNS (id, amount, address);
 ATTACH ':memory:' AS warehouse;
 -- duckdb-acl spec 112: a source with an identity - its namespace is its address, its name the alias
 ATTACH ':memory:' AS mart LINEAGE 'postgres://mart.corp:5432/sales';

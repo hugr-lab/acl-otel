@@ -14,6 +14,10 @@ duckdb stays at the v2.0.0 tag.
 - The new neutral contract, `contracts/secret_compute.hpp` (`SCMP 1`), is neither read nor provided here.
 - v0.13.0 to v0.16.0 changed only the OIDC core, which acl_otel does not compile.
 - Nothing in `src/` changes.
+- **The Marquez e2e follows duckdb-acl's spec 158** (found by this PR's CI; main had not run since 2026-11-05): the
+  e2e loads the base's latest distribution artifact, where an object's column list is a SELECT list and a grant's
+  `COLUMNS` tests names. `ssn = NULL` became `NULL::VARCHAR AS ssn`, the grant's `address.city` (spec 102's path,
+  gone) became `address`, and the tag check wants `address` visible.
 
 ## Testing
 
