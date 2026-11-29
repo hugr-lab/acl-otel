@@ -1,6 +1,6 @@
 # Spec 029: duckdb v2.0.1, with the base
 
-- **Status**: in progress
+- **Status**: implemented
 - **Date**: 2026-11-29
 - **Author**: the owner (2026-11-29): the family moves to DuckDB v2.0.1 and from then on builds for the 2.0 line's
   latest release, as community-extensions does.
@@ -23,3 +23,7 @@ spans and metrics pass the label through as they did.
 
 CI on the new pin: the build, the SQL suite, test-cpp and, in the Linux job, the Marquez e2e against the base's
 artifact. Locally on macOS: the suite (230 assertions), test-cpp.
+
+Results: PR CI green - lint and the Linux job (build, suite, test-cpp, the beside-acl proof and the Marquez e2e against
+the base's 7bf85ed artifact, after the base's main CI was green); the base's main distribution green on every platform,
+Windows included.
