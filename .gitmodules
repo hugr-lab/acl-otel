@@ -5,7 +5,7 @@
 [submodule "extension-ci-tools"]
 	path = extension-ci-tools
 	url = https://github.com/duckdb/extension-ci-tools
-	branch = main
+	branch = v2.0-cyanoptera
 [submodule "duckdb-ext-common"]
 	path = duckdb-ext-common
 	url = https://github.com/hugr-lab/duckdb-ext-common

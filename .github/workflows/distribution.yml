@@ -2,8 +2,9 @@
 # same inputs. Full platform coverage (Windows MSVC/MinGW, musl, linux_arm64, ...) lives here; the
 # PR loop stays on ci.yml's Linux job.
 #
-# Pinned like duckdb-acl: duckdb's `v2.0.0` tag (spec 027, with the base's spec 141) and extension-ci-tools `main`
-# (the two load on one instance, so they share one duckdb).
+# Pinned like duckdb-acl: duckdb's `v2.0.1` tag and extension-ci-tools' 2.0 branch, as the community builds 2.0.x
+# (spec 029, with the base's spec 185; v2.0.0 and `main` from spec 027). The two load on one instance, so they share
+# one duckdb.
 name: Distribution build
 
 on:
@@ -24,11 +25,11 @@ jobs:
     name: Build extension binaries
     # extension-ci-tools `main` again (spec 019, as duckdb-acl's spec 110): #432 made clang-cl opt-in,
     # so windows_amd64 builds with MSVC as before #428. spec 017's /GF- stays, for clang-cl only.
-    uses: duckdb/extension-ci-tools/.github/workflows/_extension_distribution.yml@main
+    uses: duckdb/extension-ci-tools/.github/workflows/_extension_distribution.yml@v2.0-cyanoptera
     with:
       extension_name: acl_otel
-      duckdb_version: v2.0.0
-      ci_tools_version: main
+      duckdb_version: v2.0.1
+      ci_tools_version: v2.0-cyanoptera
       # wasm is out: an exporter is sockets. osx_amd64 is out by the owner's decision (2026-09-09):
       # nobody runs a server on an Intel Mac, and this extension exists for servers - it costs
       # runner minutes and cache space without changing a run's wall clock, which MinGW sets.
@@ -52,11 +53,11 @@ jobs:
 
   code-quality-check:
     name: Code Quality Check
-    uses: duckdb/extension-ci-tools/.github/workflows/_extension_code_quality.yml@main
+    uses: duckdb/extension-ci-tools/.github/workflows/_extension_code_quality.yml@v2.0-cyanoptera
     with:
       extension_name: acl_otel
-      duckdb_version: v2.0.0
-      ci_tools_version: main
+      duckdb_version: v2.0.1
+      ci_tools_version: v2.0-cyanoptera
       # `format` only. The upstream Tidy Check configures the build WITHOUT provisioning vcpkg, and
       # this extension cannot configure at all without the OpenTelemetry SDK - its CMakeLists says
       # `find_package(opentelemetry-cpp CONFIG REQUIRED)`, and the toolchain file the Makefile points
