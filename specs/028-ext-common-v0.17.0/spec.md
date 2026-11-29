@@ -19,6 +19,13 @@ duckdb stays at the v2.0.0 tag.
   `COLUMNS` tests names. `ssn = NULL` became `NULL::VARCHAR AS ssn`, the grant's `address.city` (spec 102's path,
   gone) became `address`, and the tag check wants `address` visible.
 
+## Addendum (2026-11-29): the tag moved
+
+ext-common moved the v0.17.0 tag from 37d542e to 046e1ed (its #26, before any release used it). That commit amends
+`contracts/secret_compute.hpp`, which acl_otel does not read, and `SCMP` stays version 1. hugr-node's check hashes
+`contracts/*`, so acl_otel re-pins to 046e1ed with duckdb-acl (spec 184's addendum) and tresor 0.2.0. Nothing in `src/`
+changes.
+
 ## Testing
 
 CI on the new pin: the build, the SQL suite, test-cpp and, in the Linux job, the Marquez e2e.
