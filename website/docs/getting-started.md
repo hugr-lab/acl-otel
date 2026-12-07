@@ -1,15 +1,27 @@
 # Getting started
 
-## Load it beside acl
+## Install and load it beside acl
 
-acl-otel is a loadable extension for the same DuckDB build as acl. Load both on the node:
+acl-otel is a loadable extension for the same DuckDB as acl, **v2.0.1**. community-extensions signs
+and serves both for Linux amd64/arm64, macOS arm64 and Windows (MSVC and MinGW):
 
 ```sql
+INSTALL acl FROM community;
+INSTALL acl_otel FROM community;
 LOAD acl;
 LOAD acl_otel;
 ```
 
-On load it attaches to acl's audit registry. `acl_otel_stop()` and `acl_otel_start()` detach and
+Each [GitHub release](https://github.com/hugr-lab/acl-otel/releases) carries the same builds, one file
+per platform, with `SHA256SUMS.txt` and a build-provenance attestation per file. These files are
+unsigned, so DuckDB loads them only when started with `-unsigned`:
+
+```sh
+sha256sum -c SHA256SUMS.txt --ignore-missing
+gh attestation verify acl_otel-<version>-linux_amd64.duckdb_extension --repo hugr-lab/acl-otel
+```
+
+On load it attaches to acl's audit registry, in either load order. `acl_otel_stop()` and `acl_otel_start()` detach and
 re-attach it; DuckDB never unloads an extension.
 
 ## Point it at a collector

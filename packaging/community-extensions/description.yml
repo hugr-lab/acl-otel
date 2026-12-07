@@ -1,0 +1,39 @@
+# What we submit to duckdb/community-extensions (spec 030). Kept here so the thing we ask them to
+# build is reviewable in this repository rather than only in a pull request against theirs.
+#
+# The platforms are the distribution workflow's, which are duckdb-acl's: wasm is out (an exporter is
+# sockets, and acl itself ships no wasm build), osx_amd64 is out (the owner's decision 2026-09-09:
+# nobody runs a server on an Intel Mac). What is left: linux amd64/arm64, osx arm64, and Windows under
+# MSVC and MinGW.
+#
+# `ref` is the release tag's commit and `version` the tag's version, both set when the tag exists.
+# community-extensions builds `ref` for the latest stable duckdb - v2.0.1, our pin.
+extension:
+  name: acl_otel
+  description: OpenTelemetry logs, metrics and traces for the acl extension's audit, with audit levels per role, user and door
+  version: 0.1.0
+  language: C++
+  build: cmake
+  license: BSL 1.1
+  excluded_platforms: "wasm_mvp;wasm_eh;wasm_threads;osx_amd64"
+  maintainers:
+    - vgsml
+
+repo:
+  github: hugr-lab/acl-otel
+  ref: TBD
+
+docs:
+  hello_world: |
+    -- Loaded beside acl on the same instance: acl's audit events become OTLP logs, metrics and traces.
+    LOAD acl;
+    LOAD acl_otel;
+    SET GLOBAL acl_otel_endpoint = 'http://otel-collector:4318';
+    SELECT acl_otel_status();
+  extended_description: |
+    acl_otel exports the audit of the [acl](https://hugr-lab.github.io/duckdb-acl/) extension over
+    OpenTelemetry: every audit event becomes a log record, acl's counters and gauges become metrics,
+    and - when turned on - a statement's decision and execution become spans. It decides the audit level per role, per
+    user and per door, samples allowed statements, and reports its own health. It enforces nothing
+    and can never slow or stop a decision. Headers (a collector's bearer token) come from the standard
+    OpenTelemetry environment only. Documentation: https://hugr-lab.github.io/acl-otel/

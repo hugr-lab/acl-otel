@@ -23,7 +23,12 @@ decision either, because acl emits every event after the decision is made.
 Since spec 011 it carries [tresor](https://hugr-lab.github.io/tresor/)'s audit the same way: tresor is
 the secrets service's client on the node, and its events are logins, secret lookups and grants.
 
-> **Status: pre-release**, released with duckdb-acl after DuckDB 2.0.
+```sql
+INSTALL acl FROM community;        -- DuckDB v2.0.1: Linux, macOS arm64, Windows
+INSTALL acl_otel FROM community;
+LOAD acl;
+LOAD acl_otel;
+```
 
 ## How it attaches
 
