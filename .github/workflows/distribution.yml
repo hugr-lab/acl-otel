@@ -99,7 +99,9 @@ jobs:
       # the reusable workflow names an artifact acl_otel-<duckdb_version>-extension-<platform> and puts
       # the extension file somewhere inside it; the release wants one flat file per platform, named by
       # the tag's version. The platforms are named, not counted: a platform missing from the build fails
-      # the release, and so does one added to the matrix until it is named here on purpose.
+      # the release, and so does one added to the matrix until it is named here on purpose. The name STARTS
+      # with `acl_otel.`: duckdb takes an extension's name from its file name up to the first dot and calls
+      # `<name>_duckdb_cpp_init` (duckdb-acl's rehearsal found `acl-0.1.0-…` looking for `acl-0_duckdb_cpp_init`).
       - name: Collect the extensions
         env:
           PLATFORMS: linux_amd64 linux_arm64 osx_arm64 windows_amd64 windows_amd64_mingw
@@ -125,7 +127,7 @@ jobs:
               exit 1
             fi
             ext="${file##*/acl_otel.duckdb_extension}"
-            cp "$file" "release/acl_otel-${version}-${platform}.duckdb_extension${ext}"
+            cp "$file" "release/acl_otel.${version}.${platform}.duckdb_extension${ext}"
             built="$built $platform"
           done
           for platform in $PLATFORMS; do
@@ -171,6 +173,7 @@ jobs:
             The signed way to install is community-extensions, which builds the same commit:
             `INSTALL acl_otel FROM community; LOAD acl_otel;` once it has published this version. A file
             from this page is unsigned: load it on a duckdb of the version it names, started with
-            `-unsigned`, by `LOAD '<path>/acl_otel-…-<platform>.duckdb_extension';`.
+            `-unsigned`, by `LOAD '/path/to/acl_otel.<version>.<platform>.duckdb_extension';` - keep the name
+            starting with `acl_otel.`, which is where duckdb reads the extension's name.
 
             Business Source License 1.1 - see LICENSE in the repository.

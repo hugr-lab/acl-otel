@@ -13,7 +13,8 @@ first release follows the base's: `ACL_BASE` is re-pinned to the base's tag firs
 ## Design
 
 - **The release job** (`distribution.yml`), as the base's: on a pushed `v*` tag, one file per platform
-  (`acl_otel-<version>-<platform>.duckdb_extension`), `SHA256SUMS.txt`, a build-provenance attestation
+  (`acl_otel.<version>.<platform>.duckdb_extension` - the name starts with `acl_otel.`, since duckdb reads an
+  extension's name from its file name up to the first dot), `SHA256SUMS.txt`, a build-provenance attestation
   per file, a GitHub release (a pre-release on a `-` in the tag). The five platforms are named, not
   counted: a missing one and an unnamed one each fail the job. `workflow_dispatch` with
   `rehearse_release` runs the same collection on any ref under `0.0.0-rehearsal.<run>` and uploads it

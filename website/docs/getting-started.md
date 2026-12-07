@@ -18,8 +18,12 @@ unsigned, so DuckDB loads them only when started with `-unsigned`:
 
 ```sh
 sha256sum -c SHA256SUMS.txt --ignore-missing
-gh attestation verify acl_otel-<version>-linux_amd64.duckdb_extension --repo hugr-lab/acl-otel
+gh attestation verify acl_otel.<version>.linux_amd64.duckdb_extension --repo hugr-lab/acl-otel
+duckdb -unsigned -c "INSTALL '/path/to/acl_otel.<version>.linux_amd64.duckdb_extension'"
 ```
+
+Keep the file name starting with `acl_otel.`: DuckDB takes the extension's name from the file name, up to
+the first dot. Give the path whole; macOS refuses a relative one.
 
 On load it attaches to acl's audit registry, in either load order. `acl_otel_stop()` and `acl_otel_start()` detach and
 re-attach it; DuckDB never unloads an extension.
