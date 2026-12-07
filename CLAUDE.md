@@ -39,7 +39,8 @@ specs here.
   sockets) and **no osx_amd64** (the owner's decision, 2026-09-09: nobody deploys a server on an
   Intel Mac, and this extension exists for servers).
   The base still builds osx_amd64, so that is a deliberate asymmetry, not drift.
-- **License**: BUSL 1.1 (the parameters in `LICENSE` are the licensor's to revise before release).
+- **License**: BUSL 1.1; the parameters in `LICENSE` are final (the owner, 2026-12-07). An outside
+  contribution needs a signed CLA (`CONTRIBUTING.md`, `CLA-*.md`); the maintainer's own PRs need none.
 
 ## Project structure
 

@@ -158,9 +158,12 @@ Another extension can build acl_otel into itself (spec 024; hugr-node's `hugr_no
 `ACL_OTEL_SOURCES` into its own targets, calls `acl_otel_configure_targets(...)` and, at load, `LoadAclOtelCore(loader)`.
 acl_otel then has no entry point of its own, and `acl_otel_version()` still answers acl-otel's commit.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): issues first for larger changes, and a signed CLA before a first merge.
+
 ## License
 
 Business Source License 1.1 - see [LICENSE](LICENSE). Production use is permitted except as a hosted
 or managed service offered to third parties; each version becomes Apache-2.0 four years after its
-release. The parameters (Additional Use Grant, Change Date, Change License) are the licensor's and
-may be revised before the first release.
+release.

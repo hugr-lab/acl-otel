@@ -45,5 +45,5 @@ version; a missing platform fails naming it), and a dispatched rehearsal on this
 
 ## Follow-ups
 
-- The licence's parameters (Additional Use Grant, Change Date) are the owner's; README says they may be
-  revised before the first release, and that sentence goes once they are final.
+- The licence's parameters (Additional Use Grant, Change Date, Change License) are final (the owner,
+  2026-12-07); README's sentence calling them revisable is gone.
