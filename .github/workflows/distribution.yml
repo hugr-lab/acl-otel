@@ -9,6 +9,14 @@ name: Distribution build
 
 on:
   workflow_dispatch:
+    inputs:
+      # spec 030 (duckdb-acl's spec 197): a rehearsal of the release job without a tag - it collects the
+      # platforms' files and writes SHA256SUMS.txt exactly as a tag would, then uploads them as one
+      # artifact instead of attesting and publishing. What only a tag exercises is the two publishing steps.
+      rehearse_release:
+        description: 'Rehearse the release job (collect + checksums, no attestation, no GitHub release)'
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -64,3 +72,108 @@ jobs:
       # at is not there in that job. So it fails for a reason that is never our code. clang-tidy runs
       # in ci.yml instead, on the Linux job, where vcpkg and a compile database exist (`make tidy`).
       format_checks: 'format'
+
+  # Release mechanics (spec 030, as duckdb-acl's release job): on a pushed v* tag, the files the
+  # distribution built become a GitHub release - one file per platform, a SHA256SUMS.txt beside them,
+  # and a build-provenance attestation for each (`gh attestation verify`). `prerelease` is automatic on
+  # a `-` in the tag (v0.1.0-rc1). The signed way to install is community-extensions (`INSTALL acl_otel
+  # FROM community`), built from the same commit by the same workflow.
+  release:
+    name: Publish the release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.rehearse_release
+    runs-on: ubuntu-24.04
+    env:
+      # only a pushed tag publishes; a dispatch - on any ref, a tag's included - rehearses
+      PUBLISH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download every platform's artifact
+        uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+
+      # the reusable workflow names an artifact acl_otel-<duckdb_version>-extension-<platform> and puts
+      # the extension file somewhere inside it; the release wants one flat file per platform, named by
+      # the tag's version. The platforms are named, not counted: a platform missing from the build fails
+      # the release, and so does one added to the matrix until it is named here on purpose. The name STARTS
+      # with `acl_otel.`: duckdb takes an extension's name from its file name up to the first dot and calls
+      # `<name>_duckdb_cpp_init` (duckdb-acl's rehearsal found `acl-0.1.0-…` looking for `acl-0_duckdb_cpp_init`).
+      - name: Collect the extensions
+        env:
+          PLATFORMS: linux_amd64 linux_arm64 osx_arm64 windows_amd64 windows_amd64_mingw
+        run: |
+          set -euo pipefail
+          if [ "$PUBLISH" = true ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.0.0-rehearsal.${GITHUB_RUN_NUMBER}"
+          fi
+          mkdir -p release
+          built=""
+          for dir in artifacts/acl_otel-*-extension-*/; do
+            name="$(basename "$dir")"
+            platform="${name##*-extension-}"
+            case " $PLATFORMS " in
+              *" $platform "*) ;;
+              *) echo "::error::artifact $name is a platform the release does not name"; exit 1 ;;
+            esac
+            file="$(find "$dir" -name 'acl_otel.duckdb_extension*' -type f | head -1)"
+            if [ -z "$file" ]; then
+              echo "::error::no extension file in artifact $name"
+              exit 1
+            fi
+            ext="${file##*/acl_otel.duckdb_extension}"
+            cp "$file" "release/acl_otel.${version}.${platform}.duckdb_extension${ext}"
+            built="$built $platform"
+          done
+          for platform in $PLATFORMS; do
+            case " $built " in
+              *" $platform "*) ;;
+              *) echo "::error::no artifact for $platform"; exit 1 ;;
+            esac
+          done
+          (cd release && sha256sum *.duckdb_extension* > SHA256SUMS.txt)
+          ls -la release
+          cat release/SHA256SUMS.txt
+
+      - name: Keep the rehearsal's files
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-rehearsal
+          path: release/
+          retention-days: 7
+
+      - name: Attest build provenance
+        if: env.PUBLISH == 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/*.duckdb_extension*
+
+      - name: Create the GitHub release
+        if: env.PUBLISH == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/*.duckdb_extension*
+            release/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          body: |
+            acl-otel ${{ github.ref_name }} — one `.duckdb_extension` per platform, built by the
+            distribution workflow against the duckdb version it names. Verify a download with
+            `sha256sum -c SHA256SUMS.txt` and its provenance with
+            `gh attestation verify <file> --repo hugr-lab/acl-otel`.
+
+            The signed way to install is community-extensions, which builds the same commit:
+            `INSTALL acl_otel FROM community; LOAD acl_otel;` once it has published this version. A file
+            from this page is unsigned: load it on a duckdb of the version it names, started with
+            `-unsigned`, by `LOAD '/path/to/acl_otel.<version>.<platform>.duckdb_extension';` - keep the name
+            starting with `acl_otel.`, which is where duckdb reads the extension's name.
+
+            Business Source License 1.1 - see LICENSE in the repository.
