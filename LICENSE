@@ -2,11 +2,11 @@ Business Source License 1.1
 
 Parameters
 
-Licensor:             hugr lab
+Licensor:             Vladimir Gribanov, trading as hugr lab
 
 Licensed Work:        acl_otel - OpenTelemetry for duckdb-acl's audit (the
                       duckdb extension in this repository, every version).
-                      The Licensed Work is (c) 2026 hugr lab.
+                      The Licensed Work is (c) 2026 Vladimir Gribanov.
 
 Additional Use Grant: You may make production use of the Licensed Work,
                       provided you do not offer the Licensed Work, or a
