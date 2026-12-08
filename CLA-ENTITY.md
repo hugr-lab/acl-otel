@@ -3,7 +3,8 @@
 Based on the Harmony Entity Contributor License Agreement (HA-CLA-E), Version 1.0 - see [About this
 agreement](#about-this-agreement) at the end.
 
-Thank you for your interest in contributing to hugr lab ("We" or "Us").
+Thank you for your interest in contributing to hugr lab, the trading name of Vladimir Gribanov ("We" or
+"Us").
 
 This contributor agreement ("Agreement") documents the rights granted by contributors to Us. To make this
 document effective, please sign it and send it to Us by mail, email, fax, or electronic submission, following
@@ -119,7 +120,7 @@ WHICH THE CLAIM IS BASED.
 ## 6. Miscellaneous
 
 6.1 This Agreement will be governed by and construed in accordance with the laws of
-**[GOVERNING LAW - to be set by hugr lab]** excluding its conflicts of law provisions. Under certain
+the Federal Republic of Germany excluding its conflicts of law provisions. Under certain
 circumstances, the governing law in this section might be superseded by the United Nations Convention on
 Contracts for the International Sale of Goods ("UN Convention") and the parties intend to avoid the
 application of the UN Convention to this Agreement and, thus, exclude the application of the UN Convention in
