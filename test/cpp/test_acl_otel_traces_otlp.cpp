@@ -332,6 +332,22 @@ acl::AuditEvent OrphanProfile() { // no caller's trace: under its decision, in t
 	return e;
 }
 
+const char *MINTED = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00";
+
+acl::AuditEvent Minted() { // spec 031: the caller sent no trace, the node made one (ACLA 4)
+	auto e = Orphan();
+	e.traceparent = MINTED;
+	e.trace_minted = true;
+	return e;
+}
+
+acl::AuditEvent MintedProfile() { // its execution: the note carries the same minted trace
+	auto e = OrphanProfile();
+	e.traceparent = MINTED;
+	e.trace_minted = true;
+	return e;
+}
+
 string HexOf(const uint8_t *bytes, size_t size) {
 	return Hex(string(reinterpret_cast<const char *>(bytes), size));
 }
@@ -460,6 +476,14 @@ int main(int argc, char *argv[]) {
 		Check(!SpanCandidate(OrphanProfile(), TraceMode::LINKED, false, unsampled) && !unsampled,
 		      "linked: an untraced one is not");
 		Check(SpanCandidate(OrphanProfile(), TraceMode::ALL, false, unsampled), "all: it is");
+		// spec 031: a minted trace is no caller's decision - its unsampled flag counts nothing, the event is untraced
+		Check(!SpanCandidate(Minted(), TraceMode::LINKED, false, unsampled) && !unsampled,
+		      "linked: a minted trace is no caller's - no span, not counted as unsampled");
+		Check(SpanCandidate(Minted(), TraceMode::ALL, false, unsampled) && !unsampled,
+		      "all: a minted trace's decision is a span");
+		Check(SpanCandidate(MintedProfile(), TraceMode::ALL, false, unsampled) && !unsampled &&
+		          !SpanCandidate(MintedProfile(), TraceMode::LINKED, false, unsampled),
+		      "...and its execution, under all only");
 		auto unlinked_flags = Profile();
 		unlinked_flags.traceparent = TRACEPARENT_UNSAMPLED;
 		Check(!SpanCandidate(unlinked_flags, TraceMode::ALL, false, unsampled) && unsampled,
@@ -536,6 +560,19 @@ int main(int argc, char *argv[]) {
 		unlinked.decision_seq = -1;
 		auto alone = acl_otel::IdentityOf(unlinked);
 		Check(!alone.has_parent && !alone.has_link, "an unlinked orphan roots its own trace, links nothing");
+		// spec 031: a minted trace roots the span in the node's own trace id - the one its events and the secrets
+		// service's audit carry - with no parent (no span has the minted parent id), sampled as an orphan is
+		auto minted = acl_otel::IdentityOf(Minted());
+		Check(!minted.has_parent && minted.flags == 1 &&
+		          HexOf(minted.trace_id, 16) == "4bf92f3577b34da6a3ce929d0e0e4736" && !minted.has_link,
+		      "a minted decision: a root span in the minted trace, sampled");
+		auto minted_execution = acl_otel::IdentityOf(MintedProfile());
+		Check(minted_execution.has_parent && HexOf(minted_execution.parent_span_id, 8) == HexOf(decision_id, 8) &&
+		          HexOf(minted_execution.trace_id, 16) == "4bf92f3577b34da6a3ce929d0e0e4736" &&
+		          minted_execution.has_link &&
+		          HexOf(minted_execution.link_trace_id, 16) == HexOf(minted.trace_id, 16) &&
+		          HexOf(minted_execution.link_span_id, 8) == HexOf(decision_id, 8) && minted_execution.flags == 1,
+		      "a minted execution: under its decision, in the minted trace, linked to it");
 		Check(acl_otel::SpanNameOf(Profile()) == "acl exec SELECT", "an execution is named acl exec <CLASS>");
 		Check(acl_otel::SpanIsError(FailedProfile()) && !acl_otel::SpanIsError(Profile()),
 		      "a failed execution is kError, a completed one kUnset");

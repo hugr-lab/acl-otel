@@ -156,7 +156,10 @@ bool SpanCandidate(const acl::AuditEvent &event, TraceMode mode, bool session_sp
 		return false; // one end only: never a zero-length span pretending to be instant
 	}
 	uint8_t trace_id[16], span_id[8], flags = 0;
-	if (!event.traceparent.empty() && ParseTraceparent(event.traceparent, trace_id, span_id, flags)) {
+	// spec 031: a trace the node made (`trace_minted` - the caller sent none) is no caller's decision: the
+	// statement is untraced, as before ACLA 4 - `linked` skips it, `all` roots a span in it (IdentityOf)
+	if (!event.trace_minted && !event.traceparent.empty() &&
+	    ParseTraceparent(event.traceparent, trace_id, span_id, flags)) {
 		// the caller's sampling decision wins: a trace its tracer is not recording gets no span of
 		// ours, which would be an orphan in the backend and a surprise in the bill
 		if ((flags & 0x01) == 0) {

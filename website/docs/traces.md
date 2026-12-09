@@ -23,6 +23,11 @@ settings.
 
 - **The caller decides sampling.** A `00` sampled flag is obeyed and counted as `unsampled`; it is
   never upgraded.
+- **A trace the node made.** acl gives a statement whose caller sent no `traceparent` one of its own
+  (flags `00`) and marks its events `trace_minted`. That trace is no caller's decision: `linked` builds
+  no span for it and does not count it as `unsampled`, and `all` roots the span in its trace id with no
+  parent. The span then shares its trace id with acl's events and the secrets service's audit. A record
+  takes the trace id but no span id, and carries `acl.trace_minted = true` (spec 031).
 - **Status.** A refusal by policy is the system working, so its status is `kUnset`. Only a failure
   on our side (`source_error`, `policy_error`) is `kError`.
 - **Ids.** No trace id is ever invented from a correlation id.

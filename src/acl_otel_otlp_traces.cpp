@@ -91,7 +91,12 @@ SpanIdentity IdentityOf(const acl::AuditEvent &event) {
 	SpanIdentity identity;
 	uint8_t flags = 0;
 	bool profile = event.kind == "profile";
-	bool caller_traced = !event.traceparent.empty() &&
+	// spec 031: a trace the node made is no caller's - no parent span, nobody's sampling decision - but its id is
+	// the one the node's events and the secrets service's audit carry, so the span roots in it
+	uint8_t minted_trace[16], minted_parent[8], minted_flags = 0;
+	bool minted = event.trace_minted && !event.traceparent.empty() &&
+	              ParseTraceparent(event.traceparent, minted_trace, minted_parent, minted_flags);
+	bool caller_traced = !event.trace_minted && !event.traceparent.empty() &&
 	                     ParseTraceparent(event.traceparent, identity.trace_id, identity.parent_span_id, flags);
 	if (caller_traced) {
 		// the caller's trace, the caller's span as our parent: a decision and its execution are
@@ -100,15 +105,24 @@ SpanIdentity IdentityOf(const acl::AuditEvent &event) {
 		identity.flags = flags;
 	} else if (profile && event.decision_seq >= 0) {
 		// no caller's trace: the execution hangs under its decision, in the trace the decision
-		// rooted for itself under `all` - both derived from what both sides know
-		TraceIdFor(event.node, event.decision_seq, identity.trace_id);
+		// rooted for itself under `all` - both derived from what both sides know (the minted trace both carry)
+		if (minted) {
+			std::copy(minted_trace, minted_trace + 16, identity.trace_id);
+		} else {
+			TraceIdFor(event.node, event.decision_seq, identity.trace_id);
+		}
 		SpanIdFor(event.node, event.decision_seq, identity.parent_span_id);
 		identity.has_parent = true;
 		identity.flags = opentelemetry::trace::TraceFlags::kIsSampled;
 	} else {
 		// no parent is invented (a correlation id is not a trace id): a trace of our own, derived so
-		// an execution can find it, sampled - it is the only reason a backend would keep it
-		TraceIdFor(event.node, event.seq, identity.trace_id);
+		// an execution can find it, sampled - it is the only reason a backend would keep it. A minted trace is
+		// that trace, made by the node at the decision: the execution carries it too
+		if (minted) {
+			std::copy(minted_trace, minted_trace + 16, identity.trace_id);
+		} else {
+			TraceIdFor(event.node, event.seq, identity.trace_id);
+		}
 		identity.has_parent = false;
 		identity.flags = opentelemetry::trace::TraceFlags::kIsSampled;
 	}
@@ -117,7 +131,7 @@ SpanIdentity IdentityOf(const acl::AuditEvent &event) {
 		// the link to the decision span: in the caller's trace when the statement was traced (the
 		// execution carries the decision's own trace context), else in the trace the decision rooted
 		identity.has_link = true;
-		if (caller_traced) {
+		if (caller_traced || minted) {
 			std::copy(identity.trace_id, identity.trace_id + 16, identity.link_trace_id);
 		} else {
 			TraceIdFor(event.node, event.decision_seq, identity.link_trace_id);

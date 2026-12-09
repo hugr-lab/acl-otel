@@ -58,7 +58,9 @@ struct Capture {
 					r.time_unix_nano = lr.time_unix_nano();
 					for (auto &kv : lr.attributes()) {
 						auto &v = kv.value();
-						r.attributes[kv.key()] = v.has_int_value() ? std::to_string(v.int_value()) : v.string_value();
+						r.attributes[kv.key()] = v.has_int_value()    ? std::to_string(v.int_value())
+						                         : v.has_bool_value() ? (v.bool_value() ? "true" : "false")
+						                                              : v.string_value();
 					}
 					static const char *hex = "0123456789abcdef";
 					for (unsigned char c : lr.trace_id()) {
@@ -310,6 +312,24 @@ int main() {
 		Check(exported, "http: the batch is exported (" + error + ")");
 		CheckMapping(receiver.capture, "http");
 		Check(receiver.capture.headers.count("authorization") == 0, "http: no header nobody configured");
+	}
+	{
+		// spec 031: a trace the node made - its trace id and flags on the record, never its span id (no span has
+		// it), and the mark as an attribute; a caller's trace is unmarked
+		HttpReceiver receiver;
+		acl_otel::OtlpExporter exporter(Config("http://127.0.0.1:" + std::to_string(receiver.port), "http/protobuf"));
+		auto minted = Base(1, "statement", true);
+		minted.statement = "select";
+		minted.traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00";
+		minted.trace_minted = true;
+		string error;
+		Check(exporter.Export({minted, SampleBatch()[0]}, error), "minted: exported (" + error + ")");
+		auto record = receiver.capture.At(0);
+		Check(record.trace_id_hex == "4bf92f3577b34da6a3ce929d0e0e4736" && record.span_id_hex.empty() &&
+		          record.attributes["acl.trace_minted"] == "true",
+		      "minted: the trace id, no span id, acl.trace_minted (" + record.trace_id_hex + "/" + record.span_id_hex +
+		          ")");
+		Check(receiver.capture.At(1).attributes.count("acl.trace_minted") == 0, "a caller's trace carries no mark");
 	}
 	{
 		// headers from the environment only (R9.2): on the wire, names in the status
