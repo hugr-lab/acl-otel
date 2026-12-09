@@ -27,7 +27,8 @@ OpenTelemetry C++ SDK. acl's decision path never waits on the network.
 - where and who: `acl.door`, `acl.session`, `acl.subject`, `acl.issuer`;
 - `acl.roles` and `acl.objects` as JSON arrays. A list is cut at whole elements, and the last
   element says how many did not fit;
-- the trace: `acl.correlation_id`;
+- the trace: `acl.correlation_id`, and `acl.trace_minted = true` when acl made the `traceparent`
+  itself. Such a record carries the trace id but no span id;
 - measurements: `acl.rewrite_us`, `acl.duration_us`, `acl.rows`;
 - `acl.level`, `acl.seq`, `acl.node`;
 - for a profile: `acl.decision_seq` and `acl.exec.*`.

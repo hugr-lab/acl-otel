@@ -428,6 +428,9 @@ void FillAttributes(const acl::AuditEvent &event, const vector<string> &claims,
 		text("acl.objects", ObjectsJson(event));
 	}
 	text("acl.correlation_id", event.correlation_id);
+	if (event.trace_minted) {
+		set("acl.trace_minted", opentelemetry::common::AttributeValue(true)); // spec 031: the node made the trace
+	}
 	number("acl.rewrite_us", event.rewrite_us);
 	number("acl.rows", event.rows);
 	number("acl.duration_us", event.duration_us);
@@ -480,11 +483,14 @@ void OtlpExporter::Fill(sdklogs::Recordable &record, const acl::AuditEvent &even
 	}
 	auto body = BodyOf(event, profile_plan);
 	record.SetBody(opentelemetry::common::AttributeValue(opentelemetry::nostd::string_view(body)));
-	// R1.2: the trace context, or nothing - a malformed value sets neither and is not exported
+	// R1.2: the trace context, or nothing - a malformed value sets neither and is not exported. A trace the node
+	// made (spec 031) gives its trace id and flags, never its span id: no span has it
 	uint8_t trace_id[16], span_id[8], flags = 0;
 	if (!event.traceparent.empty() && ParseTraceparent(event.traceparent, trace_id, span_id, flags)) {
 		record.SetTraceId(opentelemetry::trace::TraceId(opentelemetry::nostd::span<const uint8_t, 16>(trace_id, 16)));
-		record.SetSpanId(opentelemetry::trace::SpanId(opentelemetry::nostd::span<const uint8_t, 8>(span_id, 8)));
+		if (!event.trace_minted) {
+			record.SetSpanId(opentelemetry::trace::SpanId(opentelemetry::nostd::span<const uint8_t, 8>(span_id, 8)));
+		}
 		record.SetTraceFlags(opentelemetry::trace::TraceFlags(flags));
 	}
 	FillAttributes(event, claims, [&](const char *key, const opentelemetry::common::AttributeValue &value) {
