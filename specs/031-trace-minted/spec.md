@@ -7,6 +7,9 @@
 
 duckdb-ext-common moves from v0.17.0 (046e1ed) to v0.18.0 (a64f13c, its spec 021). duckdb stays at v2.0.1.
 
+`ACL_BASE`, the base the beside-acl proof loads, moves from 7bf85ed to 8f9ba53: duckdb-acl #368 (70832cd) plus a docs
+commit (#369). The main run at 70832cd was superseded, so the artifact comes from the run at 8f9ba53.
+
 - **ACLA 4**: `AuditEvent::trace_minted`, after `traceparent`. acl sets it when it made the `traceparent` itself:
   random ids, flags `00`. `AuditHooks::CONTRACT_VERSION` 3 → 4, so a build on v0.17.0 no longer attaches to an acl on
   v0.18.0, and the reverse. The re-pin is the same day as acl's (its #368), tresor's (its spec 054) and hugr-node's,
