@@ -50,7 +50,9 @@ audit, and the reference.
   counters and histograms still see everything.
 - **Spec 006 (its own numbers, and health)**: every tick also carries `acl_otel.received`,
   `.exported`, `.dropped{why}`, `.export_errors`, `.queue_fill`, `.attached` and `.healthy` - named
-  apart from the node's own. `acl_otel_strict` gives the last one teeth: a node losing audit events,
+  apart from the node's own. A gauge or an own number whose reader throws (another extension's state going away
+  with its DuckDB instance) is left out of that tick and counted in the status's `read_errors`; the tick and its
+  thread go on (spec 032). `acl_otel_strict` gives the last one teeth: a node losing audit events,
   or not attached to the base's registry at all, reports `healthy = 0` for
   `acl_otel_health_window` seconds after the last loss, and `acl_otel_healthy()` answers the same
   for a readiness probe. Strict never refuses a statement - the base emits after the decision, so
