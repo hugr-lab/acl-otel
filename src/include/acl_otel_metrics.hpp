@@ -149,6 +149,8 @@ struct MetricsStats {
 	std::atomic<int64_t> exported {0};
 	std::atomic<int64_t> dropped_no_exporter {0};
 	std::atomic<int64_t> export_errors {0};
+	//! spec 032: a reader that threw while a tick was built - its series are left out of that tick, the thread goes on
+	std::atomic<int64_t> read_errors {0};
 	std::atomic<int64_t> points {0}; // what the last tick sent
 	std::atomic<int64_t> last_export_us {0};
 	string last_error; // under `lock`

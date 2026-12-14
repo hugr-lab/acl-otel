@@ -10,6 +10,7 @@
 #include "duckdb/common/error_data.hpp"
 
 #include <chrono>
+#include <stdexcept>
 #include <thread>
 
 using namespace duckdb;
@@ -325,6 +326,32 @@ int main() {
 		metrics.Stop();
 		auto after = metrics.stats.ticks.load();
 		Check(Within(1500, [&] { return metrics.stats.ticks == after; }), "...and stops when it is stopped");
+	}
+	{
+		// spec 032: a reader that throws - a gauge of a node whose DuckDB instance is going away (it detaches its
+		// databases before the object cache that holds this thread), or the extension's own - leaves its series out
+		// of the tick, is counted, and ends neither the tick nor the thread (an escape was std::terminate)
+		acl::AuditHooks hooks_object;
+		hooks_object.Counters().Add("acl.decisions", {{"verdict", "allowed"}});
+		hooks_object.Gauges().Register("acl.sessions.max", {}, "{session}", "the session cap", []() -> int64_t {
+			throw std::runtime_error("acl catalog: database instance is gone");
+		});
+		auto recording = make_shared_ptr<RecordingMetrics>();
+		acl_otel::OtelMetrics metrics(1, acl_otel::DefaultHistograms(), recording);
+		metrics.SetSelfMetrics([]() -> vector<acl_otel::MetricPoint> { throw std::runtime_error("gone"); });
+		Check(metrics.TickNow(hooks_object), "a tick with a throwing reader still exports");
+		bool decisions = false, gauge = false;
+		for (auto &point : recording->last.points) {
+			decisions = decisions || point.name == "acl.decisions";
+			gauge = gauge || point.name == "acl.sessions.max";
+		}
+		Check(decisions && !gauge, "...the counters, without the reader's series");
+		Check(metrics.stats.read_errors == 2, "...and both readers' failures are counted");
+		Check(metrics.StatusJson().find("\"read_errors\":2") != string::npos, "...and shown in the status");
+		auto hooks = shared_ptr<acl::AuditHooks>(&hooks_object, [](acl::AuditHooks *) {});
+		metrics.Start(hooks);
+		Check(Within(4000, [&] { return metrics.stats.ticks >= 3; }), "the thread ticks on past a throwing reader");
+		metrics.Stop();
 	}
 	std::printf("PASS\n");
 	return 0;

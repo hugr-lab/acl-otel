@@ -431,7 +431,14 @@ MetricsSnapshot OtelMetrics::Build(acl::AuditHooks &hooks) {
 	snapshot.now_us = NowMicros();
 	// R2.1 / R2.4: the base's own numbers, by name, never re-derived here
 	auto counters = hooks.Counters().Snapshot();
-	auto gauges = hooks.Gauges().Snapshot();
+	// spec 032: a gauge is a reader of another extension's state, which may be going away (a DuckDB instance detaches
+	// its databases before its object cache - and this thread - goes): a reader that throws leaves its series out
+	vector<acl::AuditMetric> gauges;
+	try {
+		gauges = hooks.Gauges().Snapshot();
+	} catch (...) { // NOLINT: the reader's text is another extension's; the count is what is reported
+		stats.read_errors++;
+	}
 	auto take = [&](const vector<acl::AuditMetric> &metrics, bool monotonic) {
 		for (auto &metric : metrics) {
 			MetricPoint point;
@@ -468,8 +475,12 @@ MetricsSnapshot OtelMetrics::Build(acl::AuditHooks &hooks) {
 	}
 	// R7.2: the extension's own numbers, beside the node's and never confused with them (acl_otel.)
 	if (mine) {
-		for (auto &point : mine()) {
-			snapshot.points.push_back(point);
+		try {
+			for (auto &point : mine()) {
+				snapshot.points.push_back(point);
+			}
+		} catch (...) { // NOLINT: spec 032 - as a gauge reader's
+			stats.read_errors++;
 		}
 	}
 	// R2.5: the pair a bridge that cannot ingest a histogram still understands
@@ -568,7 +579,12 @@ void OtelMetrics::Run() {
 		auto registry = hooks;
 		guard.unlock();
 		if (registry) {
-			Send(Build(*registry));
+			// spec 032: nothing ends this thread but Stop - an exception escaping it ended the process (std::terminate)
+			try {
+				Send(Build(*registry));
+			} catch (...) { // NOLINT
+				stats.read_errors++;
+			}
 		}
 		guard.lock();
 	}
@@ -592,6 +608,7 @@ string OtelMetrics::StatusJson() {
 	json += ",\"points\":" + std::to_string(stats.points.load());
 	json += ",\"dropped_no_exporter\":" + std::to_string(stats.dropped_no_exporter.load());
 	json += ",\"export_errors\":" + std::to_string(stats.export_errors.load());
+	json += ",\"read_errors\":" + std::to_string(stats.read_errors.load());
 	auto last = stats.last_export_us.load();
 	json += ",\"last_export_us\":" + (last > 0 ? std::to_string(last) : string("null"));
 	auto error = LastError();
