@@ -165,6 +165,8 @@ tresor::TresorAuditEvent Lookup() {
 	e.secret_type = "s3";
 	e.user = "subject:https://idp|alice";
 	e.acl_session = "2A7E529B9F78";
+	e.actor = "subject:https://idp|svc-mcp"; // spec 033: a pool acted for alice (TRSA 2)
+	e.actor_session = "P00L5E55";
 	e.correlation_id = "req-42";
 	e.traceparent = TRACEPARENT;
 	e.duration_us = 3500;
@@ -272,6 +274,8 @@ int main() {
 		Check(lookup.attributes["tresor.secret"] == "lake" && lookup.attributes["tresor.secret_type"] == "s3" &&
 		          lookup.attributes["tresor.user"] == "subject:https://idp|alice" &&
 		          lookup.attributes["tresor.acl_session"] == "2A7E529B9F78" &&
+		          lookup.attributes["tresor.actor"] == "subject:https://idp|svc-mcp" &&
+		          lookup.attributes["tresor.actor_session"] == "P00L5E55" &&
 		          lookup.attributes["tresor.correlation_id"] == "req-42" &&
 		          lookup.attributes["tresor.duration_us"] == "3500" && lookup.attributes["tresor.cached"] == "false",
 		      "the event's fields as tresor.* attributes");
