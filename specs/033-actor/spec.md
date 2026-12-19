@@ -1,7 +1,6 @@
 # Spec 033: the pool that acted for the principal - duckdb-ext-common v0.20.0 (ACLA 5, TRSA 2)
 
-- **Status**: implemented (the re-pin to the tag v0.20.0 and `ACL_BASE` at duckdb-acl's spec 223 merge follow the
-  owner's word on both)
+- **Status**: implemented (duckdb-ext-common v0.20.0; `ACL_BASE` moves to duckdb-acl's spec 223 merge)
 - **Date**: 2026-12-19
 - **Author**: hugr lab (duckdb-acl spec 223, duckdb-ext-common spec 023, tresor spec 061)
 
