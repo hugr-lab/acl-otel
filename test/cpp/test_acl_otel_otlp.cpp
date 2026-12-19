@@ -169,6 +169,12 @@ vector<acl::AuditEvent> SampleBatch() {
 	allowed.session = "s-1";
 	allowed.principal.subject = "u7";
 	allowed.principal.issuer = "https://idp.corp/x";
+	// spec 033: a service's pool ran the statement as u7 (duckdb-acl spec 223)
+	allowed.principal.actor.subject = "svc-mcp";
+	allowed.principal.actor.issuer = "https://idp.corp/x";
+	allowed.principal.actor.client = "mcp-service";
+	allowed.principal.actor.roles = {"mcp"};
+	allowed.principal.actor.session = "P00L5E55";
 	allowed.principal.roles = {"analyst", "viewer"};
 	allowed.principal.claims["tenant"] = "acme";           // exported only when named (spec 005)
 	allowed.principal.claims["secret"] = "not for export"; // never named, never exported
@@ -225,6 +231,14 @@ void CheckMapping(Capture &capture, const std::string &transport) {
 	Check(allowed.attributes.count("acl.reason_code") == 0 && allowed.attributes.count("acl.rows") == 0 &&
 	          allowed.attributes.count("acl.duration_us") == 0,
 	      transport + ": what the event does not carry is absent, not empty");
+	Check(allowed.attributes["acl.actor.subject"] == "svc-mcp" &&
+	          allowed.attributes["acl.actor.issuer"] == "https://idp.corp/x" &&
+	          allowed.attributes["acl.actor.client"] == "mcp-service" &&
+	          allowed.attributes["acl.actor.session"] == "P00L5E55",
+	      transport + ": the pool that acted for the principal (spec 033)");
+	Check(capture.At(1).attributes.count("acl.actor.subject") == 0 &&
+	          capture.At(1).attributes.count("acl.actor.session") == 0,
+	      transport + ": no actor on an event of a principal acting for itself");
 	Check(allowed.attributes.count("acl.claim.tenant") == 0 && allowed.attributes.count("tenant") == 0,
 	      transport + ": a claim value is not exported when no setting names it (C5, spec 005)");
 	Check(allowed.trace_id_hex == "0af7651916cd43dd8448eb211c80319c" && allowed.span_id_hex == "b7ad6b7169203331",

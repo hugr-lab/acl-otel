@@ -421,6 +421,11 @@ void FillAttributes(const acl::AuditEvent &event, const vector<string> &claims,
 	text("acl.session", event.session);
 	text("acl.subject", event.principal.subject);
 	text("acl.issuer", event.principal.issuer);
+	// spec 033 (duckdb-ext-common spec 023): a service's pool that ran the statement as its user, by name
+	text("acl.actor.subject", event.principal.actor.subject);
+	text("acl.actor.issuer", event.principal.actor.issuer);
+	text("acl.actor.client", event.principal.actor.client);
+	text("acl.actor.session", event.principal.actor.session);
 	if (!event.principal.roles.empty()) {
 		text("acl.roles", RolesJson(event));
 	}

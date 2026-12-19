@@ -24,7 +24,9 @@ OpenTelemetry C++ SDK. acl's decision path never waits on the network.
 **Attributes.** Every field is an `acl.*` attribute, present only when the event carries it:
 
 - the event: `acl.kind`, `acl.statement`, `acl.verdict`, `acl.reason_code`, `acl.reason`, `acl.detail`;
-- where and who: `acl.door`, `acl.session`, `acl.subject`, `acl.issuer`;
+- where and who: `acl.door`, `acl.session`, `acl.subject`, `acl.issuer`; when a service's pool ran the
+  statement as its user (duckdb-acl spec 223), the pool too: `acl.actor.subject`, `acl.actor.issuer`,
+  `acl.actor.client`, `acl.actor.session`;
 - `acl.roles` and `acl.objects` as JSON arrays. A list is cut at whole elements, and the last
   element says how many did not fit;
 - the trace: `acl.correlation_id`, and `acl.trace_minted = true` when acl made the `traceparent`

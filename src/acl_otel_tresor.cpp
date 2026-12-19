@@ -65,6 +65,8 @@ void FillTresorAttributes(const tresor::TresorAuditEvent &event,
 	text("tresor.principal", event.principal);
 	text("tresor.user", event.user);
 	text("tresor.acl_session", event.acl_session);
+	text("tresor.actor", event.actor); // spec 033: the pool that acted for the user (TRSA 2)
+	text("tresor.actor_session", event.actor_session);
 	text("tresor.correlation_id", event.correlation_id);
 	text("tresor.secret", event.secret);
 	text("tresor.secret_type", event.secret_type);
