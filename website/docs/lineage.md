@@ -62,7 +62,9 @@ Which statements the node makes runs for, and which it leaves out, is duckdb-acl
 Marquez keeps the tags and the column lineage of a `DatasetEvent` as facets. Its column-lineage
 graph is built from runs only.
 
-An input field is listed once, with every transformation it goes through. An edge to the whole
+An input field is listed once, with every transformation it goes through. A transformation's `description` names the
+functions behind it, the innermost first: `sum, round`, or `emeans_agg (emeans)` for a function of an extension. A mask
+or a filter has none. An edge to the whole
 target (a join, filter or group key) goes into the facet's `dataset` list. An edge from a source
 taken whole (an opaque function, no field to name) is not sent; the event says `approximate`.
 

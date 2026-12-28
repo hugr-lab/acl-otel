@@ -140,10 +140,25 @@ struct Rendering {
 		if (!edge.subtype.empty()) {
 			out += ",\"subtype\":" + Quote(edge.subtype);
 		}
+		if (!edge.functions.empty()) {
+			out += ",\"description\":" + Quote(Functions(edge));
+		}
 		if (edge.masking) {
 			out += ",\"masking\":true";
 		}
 		return out + "}";
+	}
+
+	//! spec 034: the functions the value went through, the innermost first: `sum, round`, `emeans_agg (emeans)`
+	static string Functions(const acl::AuditLineageEdge &edge) {
+		string out;
+		for (auto &function : edge.functions) {
+			out += (out.empty() ? "" : ", ") + function.name;
+			if (!function.extension.empty()) {
+				out += " (" + function.extension + ")";
+			}
+		}
+		return out;
 	}
 
 	//! the input fields of one target (a field, or the whole of it): one per source field, every
