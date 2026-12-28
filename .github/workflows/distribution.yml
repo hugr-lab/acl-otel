@@ -76,8 +76,8 @@ jobs:
   # Release mechanics (spec 030, as duckdb-acl's release job): on a pushed v* tag, the files the
   # distribution built become a GitHub release - one file per platform, a SHA256SUMS.txt beside them,
   # and a build-provenance attestation for each (`gh attestation verify`). `prerelease` is automatic on
-  # a `-` in the tag (v0.1.0-rc1). The signed way to install is community-extensions (`INSTALL acl_otel
-  # FROM community`), built from the same commit by the same workflow.
+  # a `-` in the tag (v0.1.0-rc1). The signed way to install is our extension repository
+  # (extensions.hugr-lab.com), where a release candidate is installed by its exact version.
   release:
     name: Publish the release
     needs: build
@@ -170,9 +170,19 @@ jobs:
             `sha256sum -c SHA256SUMS.txt` and its provenance with
             `gh attestation verify <file> --repo hugr-lab/acl-otel`.
 
-            The signed way to install is community-extensions, which builds the same commit:
-            `INSTALL acl_otel FROM community; LOAD acl_otel;` once it has published this version. A file
-            from this page is unsigned: load it on a duckdb of the version it names, started with
+            Install it signed from our extension repository (DuckDB 2.0 and later):
+
+            ```sql
+            SET allow_extension_repositories = 'allowed';
+            CREATE EXTENSION REPOSITORY IF NOT EXISTS hugr WITH PREFIX 'https://extensions.hugr-lab.com/stable';
+            INSTALL acl_otel FROM hugr VERSION '${{ github.ref_name }}';
+            LOAD acl_otel FROM hugr;
+            ```
+
+            Install acl from the same repository and load it first: the two must share one version of the
+            audit contract.
+
+            A file from this page is unsigned: load it on a duckdb of the version it names, started with
             `-unsigned`, by `LOAD '/path/to/acl_otel.<version>.<platform>.duckdb_extension';` - keep the name
             starting with `acl_otel.`, which is where duckdb reads the extension's name.
 
