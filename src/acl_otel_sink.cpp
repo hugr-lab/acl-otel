@@ -6,6 +6,7 @@
 // counted apart.
 
 #include "acl_otel.hpp"
+#include "acl_otel_bytes.hpp"
 
 #include "acl_otel_metrics.hpp"
 
@@ -44,15 +45,55 @@ EventQueueOf<E>::~EventQueueOf() {
 }
 
 template <class E>
+void EventQueueOf<E>::Bound(idx_t bytes, shared_ptr<BufferPool> pool_p) {
+	std::lock_guard<std::mutex> guard(lock);
+	D_ASSERT(held_bytes == 0);
+	max_bytes = bytes;
+	pool = std::move(pool_p);
+}
+
+template <class E>
+idx_t EventQueueOf<E>::HeldBytes() {
+	std::lock_guard<std::mutex> guard(lock);
+	return held_bytes;
+}
+
+template <class E>
+void EventQueueOf<E>::Hold(idx_t bytes) {
+	// without a refusal: the event is here already, and duckdb evicts for it with its next own reservation
+	held_bytes += bytes;
+	if (pool) {
+		pool->UpdateUsedMemory(MemoryTag::EXTENSION, NumericCast<int64_t>(bytes));
+	}
+}
+
+template <class E>
+void EventQueueOf<E>::Release(idx_t bytes) {
+	held_bytes -= bytes;
+	if (pool) {
+		pool->UpdateUsedMemory(MemoryTag::EXTENSION, -NumericCast<int64_t>(bytes));
+	}
+}
+
+template <class E>
+bool EventQueueOf<E>::Due() const {
+	// half of the bytes too: heavy events reach that bound before a batch is full, and would be dropped while the
+	// worker sleeps
+	return queue.size() >= batch_size || (max_bytes > 0 && held_bytes >= max_bytes / 2);
+}
+
+template <class E>
 void EventQueueOf<E>::Push(const E &event) {
+	auto bytes = EventBytes(event);
 	{
 		std::lock_guard<std::mutex> guard(lock);
-		if (stopping || queue.size() >= queue_size) {
+		if (stopping || queue.size() >= queue_size || (max_bytes > 0 && held_bytes + bytes > max_bytes)) {
 			stats.dropped_queue++;
 			return;
 		}
-		queue.push_back(event);
-		if (queue.size() < batch_size) {
+		queue.push_back(Queued {event, bytes});
+		Hold(bytes);
+		if (!Due()) {
 			return; // the worker wakes on its own clock; a full batch wakes it now
 		}
 	}
@@ -123,16 +164,20 @@ void EventQueueOf<E>::Run() {
 	std::unique_lock<std::mutex> guard(lock);
 	while (!stopping) {
 		wake.wait_for(guard, std::chrono::milliseconds(flush_interval_ms),
-		              [this] { return stopping || flush_requested || queue.size() >= batch_size; });
+		              [this] { return stopping || flush_requested || Due(); });
 		while (!queue.empty() && !stopping) {
 			vector<E> batch;
+			idx_t bytes = 0;
 			while (!queue.empty() && batch.size() < batch_size) {
-				batch.push_back(std::move(queue.front()));
+				batch.push_back(std::move(queue.front().event));
+				bytes += queue.front().bytes;
 				queue.pop_front();
 			}
 			guard.unlock();
 			ExportBatch(batch);
+			batch.clear();
 			guard.lock();
+			Release(bytes); // held until the transport is done with it: a slow one keeps the batch
 		}
 		if (flush_requested) {
 			flush_requested = false;
@@ -142,6 +187,7 @@ void EventQueueOf<E>::Run() {
 	// what is still queued at the end is lost, and said so (R6.2)
 	stats.dropped_queue += NumericCast<int64_t>(queue.size());
 	queue.clear();
+	Release(held_bytes);
 }
 
 template <class E>

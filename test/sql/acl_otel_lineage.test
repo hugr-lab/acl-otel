@@ -54,6 +54,21 @@ SELECT acl_otel_status() LIKE '%"url":"http://127.0.0.1:9/openapi/openlineage/ap
 ----
 true
 
+# spec 035: bounded in bytes too; taken at the next start, so a running lane is not rebuilt
+statement ok
+SET GLOBAL acl_otel_lineage_queue_bytes = 1048576;
+
+query II
+SELECT current_setting('acl_otel_lineage_queue_bytes'),
+       acl_otel_status() LIKE '%"url":"http://127.0.0.1:9/openapi/openlineage/api/v1/lineage"%';
+----
+1048576	true
+
+statement error
+SET acl_otel_lineage_queue_bytes = 5;
+----
+<REGEX>:.*acl_otel_lineage_queue_bytes is global - use SET GLOBAL.*
+
 # global only
 statement error
 SET acl_otel_lineage = 'http://x';

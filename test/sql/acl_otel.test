@@ -77,6 +77,17 @@ SET acl_otel_queue_size = 5;
 ----
 <REGEX>:.*acl_otel_queue_size is global - use SET GLOBAL.*
 
+# spec 035: a queue's limit in bytes, and what the queues hold
+statement error
+SET acl_otel_queue_bytes = 5;
+----
+<REGEX>:.*acl_otel_queue_bytes is global - use SET GLOBAL.*
+
+query II
+SELECT current_setting('acl_otel_queue_bytes'), acl_otel_status() LIKE '%"held_bytes":0%';
+----
+67108864	true
+
 # --- stop and start, idempotent ------------------------------------------------------------------
 query I
 SELECT acl_otel_stop();

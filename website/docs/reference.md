@@ -33,6 +33,7 @@ nothing.
 | `acl_otel_resource_attributes` | `''` | extra resource attributes, `k=v,k=v` |
 | `acl_otel_level_rules` | `''` | a JSON array of `{role, subject, issuer, door, level}` rules, first match wins |
 | `acl_otel_queue_size` / `_batch_size` / `_flush_interval` | `10000` / `512` / `5` | the sink's queue, batch and flush seconds (at the next `acl_otel_start()`) |
+| `acl_otel_queue_bytes` | `67108864` | bytes the events of one queue may hold: the records, the spans, and tresor's two, each. Counted in `memory_limit`; past it an event is dropped and counted; `0` = only `acl_otel_queue_size` bounds it (at the next `acl_otel_start()`) |
 | `acl_otel_metrics` / `_metrics_interval` | `true` / `15` | export metrics at all, and the seconds between scrapes |
 | `acl_otel_histogram_buckets` / `_histogram_sums` | `''` / `true` | the bounds per histogram as JSON, and the `_sum` / `_count` pair beside each |
 | `acl_otel_series` / `_claim_dimension` | `''` / `''` | the opt-in series (`by_role,by_object,by_subject,by_claim`) and the one claim `by_claim` counts by |
@@ -48,6 +49,7 @@ nothing.
 | `acl_otel_lineage_timeout` / `_physical` / `_bootstrap` | `5` / `true` / `true` | seconds per POST; send physical datasets; re-send the node's definitions on start and on a new backend |
 | `acl_otel_lineage_secret` / `_secret_ttl` | `''` / `300` | `[service.]name` of an `openlineage` secret in the node's secrets service (`''` = `OPENLINEAGE_API_KEY`), and the seconds a key read from it is reused |
 | `acl_otel_lineage_queue_size` / `_batch_size` | `10000` / `64` | the lineage lane's queue and batch (at the next `acl_otel_start()`) |
+| `acl_otel_lineage_queue_bytes` | `67108864` | the same limit in bytes for the lineage lane (at the next `acl_otel_start()`) |
 | `acl_otel_rules_table` / `_rules_interval` / `_max_rules` | `''` / `30` / `1000` | the table the level rules are read from, how often, and how many at most; a rule (JSON or a row) may carry `profile` = `off` / `sampled` / `all` beside or instead of `level` - the base's per-session profile level (spec 074), a `profile VARCHAR` column the operator adds to the table |
 
 A setting at its default means that the standard OpenTelemetry environment decides

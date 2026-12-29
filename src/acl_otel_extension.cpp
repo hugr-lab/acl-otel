@@ -186,18 +186,26 @@ enum class LineageSetting : uint8_t {
 	SECRET_TTL,
 	BOOTSTRAP,
 	QUEUE_SIZE,
-	BATCH_SIZE
+	BATCH_SIZE,
+	QUEUE_BYTES
 };
-const char *const LINEAGE_SETTING_NAMES[] = {
-    "acl_otel_lineage",           "acl_otel_lineage_endpoint",   "acl_otel_lineage_timeout",
-    "acl_otel_lineage_physical",  "acl_otel_lineage_secret",     "acl_otel_lineage_secret_ttl",
-    "acl_otel_lineage_bootstrap", "acl_otel_lineage_queue_size", "acl_otel_lineage_batch_size"};
+const char *const LINEAGE_SETTING_NAMES[] = {"acl_otel_lineage",
+                                             "acl_otel_lineage_endpoint",
+                                             "acl_otel_lineage_timeout",
+                                             "acl_otel_lineage_physical",
+                                             "acl_otel_lineage_secret",
+                                             "acl_otel_lineage_secret_ttl",
+                                             "acl_otel_lineage_bootstrap",
+                                             "acl_otel_lineage_queue_size",
+                                             "acl_otel_lineage_batch_size",
+                                             "acl_otel_lineage_queue_bytes"};
 
 template <LineageSetting SETTING>
 void LineageSet(ClientContext &context, SetScope scope, Value &parameter) {
 	const char *setting = LINEAGE_SETTING_NAMES[static_cast<uint8_t>(SETTING)];
 	RequireGlobal(setting, scope);
-	if (SETTING == LineageSetting::QUEUE_SIZE || SETTING == LineageSetting::BATCH_SIZE) {
+	if (SETTING == LineageSetting::QUEUE_SIZE || SETTING == LineageSetting::BATCH_SIZE ||
+	    SETTING == LineageSetting::QUEUE_BYTES) {
 		return; // the lane's shape: taken at the next acl_otel_start, as the records' lane's
 	}
 	OtelState::Of(*context.db)->ReconfigureLineage(*context.db, setting, parameter);
@@ -273,6 +281,13 @@ void LoadInternal(ExtensionLoader &loader) {
 	    "drops and counts (takes effect at the next acl_otel_start)",
 	    LogicalType::BIGINT, Value::BIGINT(10000),
 	    [](ClientContext &, SetScope scope, Value &) { RequireGlobal("acl_otel_queue_size", scope); },
+	    SetScope::GLOBAL);
+	config.AddExtensionOption(
+	    "acl_otel_queue_bytes",
+	    "acl_otel: bytes the events of one queue (records, spans, and tresor's two) may hold, counted in memory_limit; "
+	    "past it the queue drops and counts; 0 = only acl_otel_queue_size bounds it (at the next acl_otel_start)",
+	    LogicalType::UBIGINT, Value::UBIGINT(64 * 1024 * 1024),
+	    [](ClientContext &, SetScope scope, Value &) { RequireGlobal("acl_otel_queue_bytes", scope); },
 	    SetScope::GLOBAL);
 	config.AddExtensionOption(
 	    "acl_otel_batch_size", "acl_otel: events per export batch (at the next acl_otel_start)", LogicalType::BIGINT,
@@ -444,6 +459,10 @@ void LoadInternal(ExtensionLoader &loader) {
 	                LogicalType::BOOLEAN, Value::BOOLEAN(true), LineageSet<LineageSetting::BOOTSTRAP>);
 	lineage_setting("acl_otel_lineage_queue_size", "acl_otel: lineage events the lane holds before it drops",
 	                LogicalType::BIGINT, Value::BIGINT(10000), LineageSet<LineageSetting::QUEUE_SIZE>);
+	lineage_setting("acl_otel_lineage_queue_bytes",
+	                "acl_otel: bytes the lane's lineage events may hold, counted in memory_limit; 0 = only "
+	                "acl_otel_lineage_queue_size bounds it",
+	                LogicalType::UBIGINT, Value::UBIGINT(64 * 1024 * 1024), LineageSet<LineageSetting::QUEUE_BYTES>);
 	lineage_setting("acl_otel_lineage_batch_size", "acl_otel: lineage events the lane takes per wake",
 	                LogicalType::BIGINT, Value::BIGINT(64), LineageSet<LineageSetting::BATCH_SIZE>);
 	acl_otel::RegisterLineageSecretType(loader);

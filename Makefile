@@ -53,16 +53,16 @@ $(TEST_CPP_DIR)/test_acl_otel_rules: TEST_CPP_EXTRA := src/acl_otel_rules.cpp
 $(TEST_CPP_DIR)/test_acl_otel_rules: src/acl_otel_rules.cpp src/include/acl_otel.hpp
 # the sink observes the metrics accumulators (spec 003) and gates the span lane (spec 008), so the
 # test links them too - the SDK-free half of traces only
-$(TEST_CPP_DIR)/test_acl_otel_sink: TEST_CPP_EXTRA := src/acl_otel_sink.cpp src/acl_otel_metrics.cpp \
-	src/acl_otel_sampling.cpp src/acl_otel_traces.cpp duckdb/third_party/yyjson/yyjson.cpp
+$(TEST_CPP_DIR)/test_acl_otel_sink: TEST_CPP_EXTRA := src/acl_otel_sink.cpp src/acl_otel_bytes.cpp \
+	src/acl_otel_metrics.cpp src/acl_otel_sampling.cpp src/acl_otel_traces.cpp duckdb/third_party/yyjson/yyjson.cpp
 $(TEST_CPP_DIR)/test_acl_otel_sampling: TEST_CPP_EXTRA := src/acl_otel_sampling.cpp \
 	duckdb/third_party/yyjson/yyjson.cpp
 $(TEST_CPP_DIR)/test_acl_otel_sampling: src/acl_otel_sampling.cpp src/include/acl_otel.hpp
 $(TEST_CPP_DIR)/test_acl_otel_health: TEST_CPP_EXTRA := src/acl_otel_sampling.cpp \
 	duckdb/third_party/yyjson/yyjson.cpp
 $(TEST_CPP_DIR)/test_acl_otel_health: src/acl_otel_sampling.cpp src/include/acl_otel.hpp
-$(TEST_CPP_DIR)/test_acl_otel_sink: src/acl_otel_sink.cpp src/acl_otel_metrics.cpp src/acl_otel_traces.cpp \
-	src/include/acl_otel.hpp
+$(TEST_CPP_DIR)/test_acl_otel_sink: src/acl_otel_sink.cpp src/acl_otel_bytes.cpp src/acl_otel_metrics.cpp \
+	src/acl_otel_traces.cpp src/include/acl_otel.hpp src/include/acl_otel_bytes.hpp
 $(TEST_CPP_DIR)/test_acl_otel_metrics: TEST_CPP_EXTRA := src/acl_otel_metrics.cpp duckdb/third_party/yyjson/yyjson.cpp
 # spec 018: the rendering and the delivery policy - the SDK's HTTP client is not linked (a fake posts)
 $(TEST_CPP_DIR)/test_acl_otel_lineage: TEST_CPP_EXTRA := src/acl_otel_lineage.cpp duckdb/third_party/yyjson/yyjson.cpp

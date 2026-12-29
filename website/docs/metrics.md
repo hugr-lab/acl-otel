@@ -53,7 +53,8 @@ These produce `acl.decisions.by_role` and its siblings.
 
 Each tick also carries `acl_otel.*` metrics, named apart from the node's:
 
-- `.received`, `.exported`, `.dropped{why}`, `.export_errors`, `.queue_fill`;
+- `.received`, `.exported`, `.dropped{why}`, `.export_errors`, `.queue_fill`, and `.queue_held`, the bytes every
+  queue holds (counted in `memory_limit`);
 - the span lane's numbers;
 - `acl_otel.attached`;
 - `acl_otel.healthy`.
