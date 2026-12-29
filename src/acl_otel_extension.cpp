@@ -189,6 +189,9 @@ enum class LineageSetting : uint8_t {
 	BATCH_SIZE,
 	QUEUE_BYTES
 };
+//! spec 035: what one queue may hold, as acl's own audit queue
+constexpr uint64_t QUEUE_BYTES_DEFAULT = uint64_t(64) * 1024 * 1024;
+
 const char *const LINEAGE_SETTING_NAMES[] = {"acl_otel_lineage",
                                              "acl_otel_lineage_endpoint",
                                              "acl_otel_lineage_timeout",
@@ -286,7 +289,7 @@ void LoadInternal(ExtensionLoader &loader) {
 	    "acl_otel_queue_bytes",
 	    "acl_otel: bytes the events of one queue (records, spans, and tresor's two) may hold, counted in memory_limit; "
 	    "past it the queue drops and counts; 0 = only acl_otel_queue_size bounds it (at the next acl_otel_start)",
-	    LogicalType::UBIGINT, Value::UBIGINT(64 * 1024 * 1024),
+	    LogicalType::UBIGINT, Value::UBIGINT(QUEUE_BYTES_DEFAULT),
 	    [](ClientContext &, SetScope scope, Value &) { RequireGlobal("acl_otel_queue_bytes", scope); },
 	    SetScope::GLOBAL);
 	config.AddExtensionOption(
@@ -462,7 +465,7 @@ void LoadInternal(ExtensionLoader &loader) {
 	lineage_setting("acl_otel_lineage_queue_bytes",
 	                "acl_otel: bytes the lane's lineage events may hold, counted in memory_limit; 0 = only "
 	                "acl_otel_lineage_queue_size bounds it",
-	                LogicalType::UBIGINT, Value::UBIGINT(64 * 1024 * 1024), LineageSet<LineageSetting::QUEUE_BYTES>);
+	                LogicalType::UBIGINT, Value::UBIGINT(QUEUE_BYTES_DEFAULT), LineageSet<LineageSetting::QUEUE_BYTES>);
 	lineage_setting("acl_otel_lineage_batch_size", "acl_otel: lineage events the lane takes per wake",
 	                LogicalType::BIGINT, Value::BIGINT(64), LineageSet<LineageSetting::BATCH_SIZE>);
 	acl_otel::RegisterLineageSecretType(loader);
