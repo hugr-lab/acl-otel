@@ -116,6 +116,7 @@ denies every `acl_`-prefixed function to a principal, and every setting here ref
 | `acl_otel_resource_attributes` | `''` | extra resource attributes, `k=v,k=v` |
 | `acl_otel_level_rules` | `''` | a JSON array of `{role, subject, issuer, door, level}` rules, first match wins |
 | `acl_otel_queue_size` / `_batch_size` / `_flush_interval` | `10000` / `512` / `5` | the sink's queue, batch and flush seconds (at the next `acl_otel_start()`) |
+| `acl_otel_queue_bytes` | `67108864` | bytes the events of one queue may hold, counted in `memory_limit`; past it an event is dropped and counted (at the next `acl_otel_start()`) |
 | `acl_otel_metrics` / `_metrics_interval` | `true` / `15` | export metrics at all, and the seconds between scrapes |
 | `acl_otel_histogram_buckets` / `_histogram_sums` | `''` / `true` | the bounds per histogram as JSON, and the `_sum` / `_count` pair beside each |
 | `acl_otel_series` / `_claim_dimension` | `''` / `''` | the opt-in series (`by_role,by_object,by_subject,by_claim`) and the one claim `by_claim` counts by |

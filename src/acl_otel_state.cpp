@@ -86,6 +86,14 @@ bool SettingBool(DatabaseInstance &db, const char *name, bool fallback) {
 	return fallback;
 }
 
+//! spec 035: a lane's bytes, and the pool they are counted in - before the lane is fed
+template <class LANE>
+static void BoundLane(DatabaseInstance &db, const char *setting, LANE &lane) {
+	Value value;
+	auto bytes = db.TryGetCurrentSetting(setting, value) && !value.IsNull() ? value.GetValue<uint64_t>() : 0;
+	lane.Bound(bytes, DBConfig::GetConfig(db).buffer_pool);
+}
+
 shared_ptr<OtelState> OtelState::Of(DatabaseInstance &db) {
 	return db.GetObjectCache().GetOrCreate<OtelState>(ObjectType());
 }
@@ -97,6 +105,26 @@ OtelState::~OtelState() {
 shared_ptr<OtelSink> OtelState::Sink() {
 	std::lock_guard<std::mutex> guard(lock);
 	return sink;
+}
+
+idx_t OtelState::HeldBytes() {
+	idx_t bytes = 0;
+	if (auto current = Sink()) {
+		bytes += current->Records().HeldBytes();
+		if (auto spans = current->Traces()) {
+			bytes += spans->HeldBytes();
+		}
+		if (auto lineage = current->Lineage()) {
+			bytes += lineage->HeldBytes();
+		}
+	}
+	if (auto current = TresorSink()) {
+		bytes += current->Records().HeldBytes();
+		if (auto spans = current->Spans()) {
+			bytes += spans->HeldBytes();
+		}
+	}
+	return bytes;
 }
 
 shared_ptr<OtelPolicy> OtelState::Policy() {
@@ -148,6 +176,7 @@ bool OtelState::StartLocked(DatabaseInstance &db) {
 	sink = make_shared_ptr<OtelSink>(NumericCast<idx_t>(MaxValue<int64_t>(queue, 1)),
 	                                 NumericCast<idx_t>(MaxValue<int64_t>(batch, 1)),
 	                                 MaxValue<int64_t>(flush, 1) * 1000, std::move(exporter));
+	BoundLane(db, "acl_otel_queue_bytes", sink->Records());
 	if (!policy) {
 		policy = make_shared_ptr<OtelPolicy>();
 		policy->SetRules(ParseLevelRules(rules_json));
@@ -263,6 +292,7 @@ OtelState::LineagePlan OtelState::ApplyLineage(DatabaseInstance &db, const strin
 		lane = make_shared_ptr<LineageQueue>(NumericCast<idx_t>(MaxValue<int64_t>(queue, 1)),
 		                                     NumericCast<idx_t>(MaxValue<int64_t>(batch, 1)),
 		                                     MaxValue<int64_t>(flush, 1) * 1000, exporter);
+		BoundLane(db, "acl_otel_lineage_queue_bytes", *lane);
 		target.SetLineage(lane);
 	}
 	plan.retired = std::move(lineage_exporter);
@@ -433,6 +463,7 @@ void OtelState::AttachTresorLocked(DatabaseInstance &db) {
 	auto sink_now = make_shared_ptr<TresorOtelSink>(
 	    NumericCast<idx_t>(MaxValue<int64_t>(queue, 1)), NumericCast<idx_t>(MaxValue<int64_t>(batch, 1)),
 	    MaxValue<int64_t>(flush, 1) * 1000, BuildTresorExporter(db, string(), Value()));
+	BoundLane(db, "acl_otel_queue_bytes", sink_now->Records());
 	ApplyTresorSpans(db, string(), Value(), *sink_now);
 	registry->AddSink(sink_now);
 	tresor_hooks = std::move(registry);
@@ -518,9 +549,11 @@ void OtelState::ApplyTresorSpans(DatabaseInstance &db, const string &changed, co
 		auto queue = SettingInt64(db, "acl_otel_queue_size", 10000);
 		auto batch = SettingInt64(db, "acl_otel_batch_size", 512);
 		auto flush = SettingInt64(db, "acl_otel_flush_interval", 5);
-		target.SetSpans(make_shared_ptr<TresorQueue>(
+		lane = make_shared_ptr<TresorQueue>(
 		    NumericCast<idx_t>(MaxValue<int64_t>(queue, 1)), NumericCast<idx_t>(MaxValue<int64_t>(batch, 1)),
-		    MaxValue<int64_t>(flush, 1) * 1000, BuildTresorTraceExporter(db, changed, value)));
+		    MaxValue<int64_t>(flush, 1) * 1000, BuildTresorTraceExporter(db, changed, value));
+		BoundLane(db, "acl_otel_queue_bytes", *lane);
+		target.SetSpans(lane);
 	}
 }
 
@@ -683,6 +716,8 @@ vector<MetricPoint> OtelState::SelfMetrics(DatabaseInstance &db) {
 			        "tresor spans not built because the caller's trace is not recorded");
 		}
 	}
+	gauge("acl_otel.queue_held", NumericCast<int64_t>(HeldBytes()), "By",
+	      "bytes the events of every queue hold, counted in memory_limit (spec 035)");
 	gauge("acl_otel.tresor.attached", tresor_now ? 1 : 0, "",
 	      "1 while this extension is on tresor's audit registry (spec 011)");
 	gauge("acl_otel.attached", is_attached ? 1 : 0, "", "1 while this extension is on the base's audit registry");
@@ -805,6 +840,7 @@ void OtelState::ApplyTraces(DatabaseInstance &db, const string &changed, const V
 		lane = make_shared_ptr<EventQueue>(NumericCast<idx_t>(MaxValue<int64_t>(queue, 1)),
 		                                   NumericCast<idx_t>(MaxValue<int64_t>(batch, 1)),
 		                                   MaxValue<int64_t>(flush, 1) * 1000, BuildTraceExporter(db, changed, value));
+		BoundLane(db, "acl_otel_queue_bytes", *lane);
 	}
 	target.SetTraces(lane, mode, session_spans);
 }
@@ -1258,6 +1294,7 @@ string OtelState::StatusJson(DatabaseInstance &db) {
 		json += ",\"rules_read_us\":" + (rules_read_us > 0 ? std::to_string(rules_read_us) : string("null"));
 		json += ",\"rules_error\":" + (rules_error.empty() ? string("null") : JsonQuote(rules_error));
 	}
+	json += ",\"held_bytes\":" + std::to_string(HeldBytes());
 	if (current) {
 		auto &stats = current->stats;
 		json += ",\"queue_fill\":" + std::to_string(current->QueueFill());

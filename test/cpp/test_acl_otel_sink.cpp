@@ -6,7 +6,9 @@
 // counted apart, gone when traces are off. Build + run via `GEN=ninja make test-cpp`.
 
 #include "acl_otel.hpp"
+#include "acl_otel_bytes.hpp"
 #include "acl_otel_test_util.hpp"
+#include "duckdb/storage/buffer_manager.hpp"
 
 #include <chrono>
 #include <thread>
@@ -233,6 +235,73 @@ int main() {
 		Check(sink.FlushNow(), "the records' own flush answers true: their lane is idle");
 		sink.Stop();
 		Check(sink.stats.received == 1 && lane->stats.received == 1, "one decision, on both lanes");
+	}
+	{
+		// spec 035: a lane is bounded in bytes too, and duckdb's pool counts what it holds - while queued and while
+		// a slow transport still has the batch
+		DuckDB db(nullptr);
+		auto &buffers = BufferManager::GetBufferManager(*db.instance);
+		auto pool = DBConfig::GetConfig(*db.instance).buffer_pool;
+		auto before = buffers.GetUsedMemory();
+		auto recording = make_shared_ptr<Recording>();
+		recording->stall_ms = 300;
+		auto large = MakeEvent(1);
+		large.reason = string(1 << 20, 'x');
+		auto weight = acl_otel::EventBytes(large);
+		Check(weight > (1 << 20) && weight < (1 << 20) + 4096, "an event weighs what it carries");
+		acl_otel::OtelSink sink(1000, 2, 20, recording);
+		sink.Records().Bound(4 * weight + 100, pool);
+		for (int64_t i = 0; i < 10; i++) {
+			sink.OnEvent(large);
+		}
+		Check(sink.stats.dropped_queue == 6, "four fit, though a thousand events would");
+		Check(sink.Records().HeldBytes() == 4 * weight && buffers.GetUsedMemory() == before + 4 * weight,
+		      "the pool counts them");
+		Check(Within(1000, [&] { return sink.QueueFill() == 2; }) && sink.Records().HeldBytes() == 4 * weight,
+		      "a batch on its way out is still held");
+		Check(Within(3000, [&] { return sink.stats.exported == 4 && sink.Records().HeldBytes() == 0; }) &&
+		          buffers.GetUsedMemory() == before,
+		      "given back when it is delivered");
+		sink.OnEvent(large);
+		Check(sink.stats.dropped_queue == 6, "and there is room again");
+		recording->stall_ms = 0;
+		sink.Stop();
+		Check(sink.Records().HeldBytes() == 0 && buffers.GetUsedMemory() == before, "nothing is held after a stop");
+		// heavy events fill the bytes before a batch is full: half of them is worth a batch, or the rest would be
+		// dropped with an idle transport
+		acl_otel::OtelSink heavy(1000, 100, 60000, recording);
+		heavy.Records().Bound(4 * weight, pool);
+		heavy.OnEvent(large);
+		heavy.OnEvent(large);
+		Check(Within(2000, [&] { return heavy.stats.exported == 2; }), "half of the bytes wakes the worker");
+		heavy.Stop();
+		// 0: the count of events alone
+		acl_otel::OtelSink unbounded(1000, 100, 60000, recording);
+		unbounded.Records().Bound(0, pool);
+		for (int64_t i = 0; i < 20; i++) {
+			unbounded.OnEvent(large);
+		}
+		Check(unbounded.stats.dropped_queue == 0 && buffers.GetUsedMemory() == before + 20 * weight,
+		      "0 bounds nothing, and is counted");
+		unbounded.Stop();
+		Check(buffers.GetUsedMemory() == before, "what a stop loses is given back");
+	}
+	{
+		// a lineage payload is weighed with what it names
+		acl_otel::LineageEvent event;
+		auto empty = acl_otel::EventBytes(event);
+		auto lineage = make_shared_ptr<acl::AuditLineage>();
+		event.lineage = lineage;
+		auto bare = acl_otel::EventBytes(event);
+		acl::AuditLineageEdge edge;
+		edge.target_field = string(100, 'f');
+		edge.functions.push_back({string(50, 'g'), "emeans"});
+		lineage->edges.assign(1000, edge);
+		Check(empty < bare && acl_otel::EventBytes(event) >= bare + 1000 * (sizeof(edge) + 156), "every edge counts");
+		tresor::TresorAuditEvent secret;
+		auto light = acl_otel::EventBytes(secret);
+		secret.reason = string(1000, 'r');
+		Check(acl_otel::EventBytes(secret) == light + 1000, "tresor's too");
 	}
 	std::printf("PASS\n");
 	return 0;

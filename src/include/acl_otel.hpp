@@ -17,6 +17,7 @@
 #include "acl_audit.hpp"
 #include "tresor_audit.hpp"
 #include "duckdb/main/database.hpp"
+#include "duckdb/storage/buffer/buffer_pool.hpp"
 #include "duckdb/storage/object_cache.hpp"
 
 #include <atomic>
@@ -193,7 +194,13 @@ public:
 	EventQueueOf(idx_t queue_size, idx_t batch_size, int64_t flush_interval_ms, shared_ptr<ExporterOf<E>> exporter);
 	~EventQueueOf();
 
-	//! O(1): onto the queue, or a counted drop. Never counts `received` - the caller does, so a lane
+	//! spec 035: the lane holds at most `bytes` (0 = its count of events is the only bound), counted in duckdb's buffer
+	//! pool (null = nowhere) while they are queued or on their way out. Before the lane is fed.
+	void Bound(idx_t bytes, shared_ptr<BufferPool> pool);
+	//! The bytes held now
+	idx_t HeldBytes();
+
+	//! No I/O, no wait: onto the queue, or a counted drop. Never counts `received` - the caller does, so a lane
 	//! can count what it was handed before its own policy thinned it.
 	void Push(const E &event);
 	//! true when what was queued at the call was exported (or failed and counted) within the bound,
@@ -213,8 +220,17 @@ public:
 	void Stop();
 
 private:
+	struct Queued {
+		E event;
+		idx_t bytes;
+	};
 	void Run();
 	void ExportBatch(vector<E> &batch);
+	//! under `lock`: count bytes in, or out
+	void Hold(idx_t bytes);
+	void Release(idx_t bytes);
+	//! under `lock`: what is queued is worth a batch now
+	bool Due() const;
 
 	idx_t queue_size;
 	idx_t batch_size;
@@ -222,7 +238,11 @@ private:
 	std::mutex lock;
 	std::condition_variable wake;
 	std::condition_variable drained;
-	std::deque<E> queue;
+	std::deque<Queued> queue;
+	idx_t max_bytes = 0;
+	idx_t held_bytes = 0;
+	//! the pool alone, never the instance: a lane may outlive it
+	shared_ptr<BufferPool> pool;
 	shared_ptr<ExporterOf<E>> exporter;
 	bool stopping = false;
 	bool flush_requested = false;
@@ -429,6 +449,8 @@ public:
 	//! spec 011: why tresor's registry was refused ('' when attached, off, or not tried)
 	string TresorError();
 	shared_ptr<TresorOtelSink> TresorSink();
+	//! spec 035: what the events of every lane hold
+	idx_t HeldBytes();
 	//! spec 018: the lineage lane from the `acl_otel_lineage*` settings - as they will be after this
 	//! SET - on the running sink: built, retuned, or torn down; a new backend gets the bootstrap
 	void ReconfigureLineage(DatabaseInstance &db, const string &changed = string(), const Value &value = Value());

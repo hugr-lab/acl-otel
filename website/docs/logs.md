@@ -52,7 +52,7 @@ You can list at most sixteen names, and each value is cut at 256 bytes.
 
 Every drop is counted, never silent. `acl_otel_status()` separates the causes:
 
-- the queue was full;
+- the queue was full, by events or by bytes;
 - no exporter was configured;
 - the backend refused the export, with the error the SDK gave (`last_error`).
 

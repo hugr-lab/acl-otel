@@ -53,6 +53,7 @@ set(ACL_OTEL_SDK_LIBS
 set(ACL_OTEL_LIB_SOURCES
     ${ACL_OTEL_ROOT}/src/acl_otel_rules.cpp
     ${ACL_OTEL_ROOT}/src/acl_otel_sink.cpp
+    ${ACL_OTEL_ROOT}/src/acl_otel_bytes.cpp
     ${ACL_OTEL_ROOT}/src/acl_otel_tresor.cpp
     ${ACL_OTEL_ROOT}/src/acl_otel_state.cpp
     ${ACL_OTEL_ROOT}/src/acl_otel_otlp.cpp

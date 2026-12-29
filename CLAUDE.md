@@ -49,6 +49,7 @@ src/
   acl_otel_extension.cpp   # entry: settings (acl_otel_*, GLOBAL only), the operator's functions, Start at load
   acl_otel_rules.cpp       # the level rules (R3): JSON → rules, first-match LevelFor
   acl_otel_sink.cpp        # the sink (R1.5/R10.1): bounded queue, one worker, batches to an Exporter
+  acl_otel_bytes.cpp       # spec 035: what a queued event weighs
   acl_otel_state.cpp       # per-instance state in the object cache: attach/detach, Reconfigure, status JSON
   acl_otel_otlp.cpp        # spec 002: event → LogRecord mapping, the SDK's HTTP/gRPC exporter, the quiet SDK log
   acl_otel_traces.cpp      # spec 008 without the SDK: the trace mode, the traceparent parser, which event is a span
@@ -89,8 +90,8 @@ proves two loadables share a registry has proven nothing.
   to a principal, so the surface is the operator's by construction. Every setting is
   `SetScope::GLOBAL` with a callback that refuses any other scope (a session-scoped value would show
   in `current_setting()` and change nothing).
-- **`OnEvent` is O(1), no I/O, no wait** (R10.1). The queue is bounded; a full queue drops and
-  counts. `Flush()` is bounded too (the base calls it on its audit thread).
+- **`OnEvent` is O(1), no I/O, no wait** (R10.1). The queue is bounded, in events and in bytes
+  (spec 035: counted in duckdb's pool, `EventBytes`); a full queue drops and counts. `Flush()` is bounded too (the base calls it on its audit thread).
 - **Every drop is counted, never silent** (R6.2): `acl_otel_status()` shows queue / no-exporter /
   export-error drops separately. The SDK's HTTP log exporter answers success whatever its client
   said (1.24): an error the SDK logged during the export IS the failure (`QuietLogHandler`,

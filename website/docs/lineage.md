@@ -120,7 +120,7 @@ host. To any other plain-http URL the event is not sent (`lost_key`).
   left as `lost_stopped`. It never waits out a backend that does not answer.
 - **Rejection.** A 4xx is `rejected` at once, with its first line as `last_error`. A backend that
   refuses one event's shape never holds up the rest.
-- **The queue.** A full queue drops the event and counts it as `lost_queue`.
+- **The queue.** A full queue, by events or by bytes, drops the event and counts it as `lost_queue`.
 
 ```sql
 SELECT acl_otel_lineage_flush();                 -- send what is queued now (bounded)
@@ -143,6 +143,7 @@ The status's `lineage` carries `url`, `key` (the key's source), `events` (receiv
 | `acl_otel_lineage_secret_ttl` | `300` | seconds a key read from the secret is reused |
 | `acl_otel_lineage_bootstrap` | `true` | re-send the definitions on start and on a new backend |
 | `acl_otel_lineage_queue_size` | `10000` | events the lane holds, from the next `acl_otel_start` |
+| `acl_otel_lineage_queue_bytes` | `67108864` | bytes those events may hold, counted in `memory_limit`; `0` = no limit in bytes; from the next `acl_otel_start` |
 | `acl_otel_lineage_batch_size` | `64` | events per wake, from the next `acl_otel_start` |
 
 Every other setting takes effect at once: the lane is rebuilt, and a new backend gets the definitions
