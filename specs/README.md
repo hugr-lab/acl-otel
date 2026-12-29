@@ -51,3 +51,4 @@ specs are the shareable distillation of that work.
 | [018](018-openlineage/spec.md) | OpenLineage transport - the node's lineage facts to a lineage backend, the key from tresor | implemented |
 | [019](019-unpin-ci-tools/spec.md) | extension-ci-tools main again - #432 made clang-cl opt-in | implemented |
 | [033](033-actor/spec.md) | the pool that acted for the principal - ext-common v0.20.0 (ACLA 5, TRSA 2), duckdb-acl spec 223 | implemented |
+| [034](034-lineage-functions/spec.md) | what a field was made with - ext-common spec 026 (ACLA 6), duckdb-acl spec 262 | implemented |

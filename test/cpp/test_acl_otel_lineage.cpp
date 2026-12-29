@@ -86,7 +86,9 @@ shared_ptr<acl::AuditLineage> Run() {
 	lineage->inputs = {0};
 	lineage->outputs = {1};
 	lineage->edges.push_back(Edge(1, "a", 0, "id", "DIRECT", "IDENTITY"));
-	lineage->edges.push_back(Edge(1, "b", 0, "items[].price", "DIRECT", "TRANSFORMATION"));
+	auto price = Edge(1, "b", 0, "items[].price", "DIRECT", "TRANSFORMATION");
+	price.functions = {{"round", ""}, {"emeans_agg", "emeans"}};
+	lineage->edges.push_back(price);
 	lineage->edges.push_back(Edge(1, "b", 0, "ssn", "DIRECT", "TRANSFORMATION", true));
 	lineage->edges.push_back(Edge(1, "", 0, "total", "INDIRECT", "FILTER"));
 	// the same source field twice, two transformations: one input field listing both
@@ -137,6 +139,11 @@ void TestRunEvent() {
 	      "b has two inputs - the source taken whole is not one");
 	Check(json.Str("/outputs/0/facets/columnLineage/fields/b/inputFields/0/field") == "items[].price",
 	      "a field path travels as written");
+	Check(json.Str("/outputs/0/facets/columnLineage/fields/b/inputFields/0/transformations/0/description") ==
+	          "round, emeans_agg (emeans)",
+	      "the functions it went through, an extension's with its name");
+	Check(json.At("/outputs/0/facets/columnLineage/fields/a/inputFields/0/transformations/0/description") == nullptr,
+	      "no description where no function made the value");
 	Check(json.Bool("/outputs/0/facets/columnLineage/fields/b/inputFields/1/transformations/0/masking"),
 	      "masking is carried");
 	Check(json.Str("/outputs/0/facets/columnLineage/dataset/0/transformations/0/subtype") == "FILTER",
